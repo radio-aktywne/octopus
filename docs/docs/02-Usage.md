@@ -74,6 +74,24 @@ ffmpeg \
     srt://127.0.0.1:10300
 ```
 
+## Metadata
+
+The service adds these fields to the metadata of the audio it forwards:
+
+- `show_id`: ID of the show
+- `show_name`: name of the show
+- `event_id`: ID of the event
+- `event_type`: type of the event
+- `start`: time when the event starts
+- `end`: time when the event ends
+
+Times are in [`ISO 8601`](https://en.wikipedia.org/wiki/ISO_8601) format in UTC.
+
+It keeps other fields from the incoming audio
+and from the metadata in the reservation,
+but its own fields take precedence.
+If the event has no show, the service removes the show fields.
+
 ## Ping
 
 You can check the status of the service by sending

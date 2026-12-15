@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from datetime import UTC
 from math import ceil
 
 from anyio import Path
@@ -10,7 +11,7 @@ from octopus.config.models import Config
 from octopus.services.apis.beaver import models as bm
 from octopus.services.streaming import models as m
 from octopus.services.streaming.stream import LoggedStreamFactory
-from octopus.utils.time import awareutcnow
+from octopus.utils.time import awareutcnow, isostringify
 
 
 class Runner:
@@ -48,12 +49,21 @@ class Runner:
         instance: bm.InstanceWithEventWithShow,
         metadata: Mapping[str, str] | None,
     ) -> Sequence[str]:
-        metadata = dict(metadata or {})
+        show = instance.event.show
+        start = instance.start.replace(tzinfo=instance.event.timezone).astimezone(UTC)
+        end = start + instance.duration
 
-        if "title" not in metadata and instance.event.show is not None:
-            metadata["title"] = instance.event.show.title
+        values = {
+            **(metadata or {}),
+            "end": isostringify(end),
+            "event_id": str(instance.event.id),
+            "event_type": str(instance.event.type),
+            "show_id": str(show.id) if show is not None else "",
+            "show_name": show.title if show is not None else "",
+            "start": isostringify(start),
+        }
 
-        return self._build_ffmpeg_metadata_options(metadata)
+        return self._build_ffmpeg_metadata_options(values)
 
     def _map_format(self, fmt: m.Format) -> str:
         match fmt:
@@ -108,7 +118,7 @@ class Runner:
         options = {
             "acodec": "copy",
             "map": "0:a",
-            "metadata": self._build_metadata(instance, metadata),
+            "metadata:s:a": self._build_metadata(instance, metadata),
         }
 
         if recording is None:
